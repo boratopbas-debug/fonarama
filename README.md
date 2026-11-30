@@ -95,6 +95,28 @@ Elle çalıştırmak için: GitHub → Actions → "Taranmış raporlar (OCR)" �
 TEFAS'ta işlem gören fonlar **ve** TEFAS listesinde olup KAP'ta portföy dağılım raporu yayımlayan fonlar.
 İkinci grup, sadece banka şubesinden satılan büyük fonları kapsıyor (TZL, TZV, TI1, GTL, FI5 …).
 
+## Okuma kalitesi ve veri düzeltmeleri (parser 15)
+
+- **Kalite etiketi:** `iyi` yalnızca okunan ağırlıkların toplamı %97–103 arasındaysa ve satırlarda okuma hatası izi
+  yoksa verilir. Toplam %85–115 arasında olup bu şartı sağlamayan raporlar `supheli` ("Kontrol edilmeli") olur; nedeni
+  `rapor.uyari` alanında yazar (tek satırın %100'ü aşması, kimliksiz tek bir hisse satırının %40'ı aşması ya da toplamın sapması).
+- **Döviz sütunlu şablon:** İlk sütunu "TRY" olan raporlarda (Osmanlı, Rota, Pusula, Agesa ...) para birimi kod sanılıp
+  bütün hisseler tek kaleme birleşiyordu (ör. OPH'de %98 "AGESA"). Kod para birimiyse yok sayılır; ISIN'siz kalemler
+  ancak adı da aynıysa birleşir.
+- **Ağırlık sütunu ikinci deneme:** Başlıktan bulunan ağırlık sütunu toplamı %100'den uzak bir sonuç verirse satır
+  sonundaki yüzde sütunuyla bir kez daha okunur, %100'e yakın olan alınır.
+- **ISIN düzeltmesi (`lib/isin.mjs`):** Türk ISIN'lerinde rakam olması gereken yerlerdeki O/0, I/1 karışması
+  (TREASTROO013 → TREASTR00013) kontrol hanesiyle doğrulanarak düzeltilir; OCR dosyasından gelen satırlara da uygulanır.
+- **Kod → ISIN:** Kodu adın içinde kalan satırlarda ("AKBANK T.A.S. AKBNK") bilinen BIST kodu bulunup ISIN'i yazılır.
+- **Standart ad (`db.adlar`):** Her ISIN için bölünmüş kelime / kırıntı içermeyen en yaygın ad seçilir; ekranda rapordaki
+  ad yerine bu gösterilir.
+- **Tutar onarımı:** Ağırlıklar tutarlıyken tutarı ağırlıkla uyuşmayan (tutar yerine birim fiyat okunmuş) satırlarda
+  tutar, ağırlık × raporun fon toplam değerinden hesaplanır. Raporun fon toplam değeri `rapor.ftd` olarak saklanır ve
+  TEFAS'ta büyüklüğü görünmeyen fonlarda kullanılır.
+- **Eski rapor uyarısı:** Sonuç tablolarında 50 günden eski rapordan gelen satırlar "X gün" rozetiyle işaretlenir.
+- **OCR:** Taranmış raporlarda düşen ondalık noktası (082 → 0,82) için ek bir okuma denenir; iki kez okunamayan
+  raporlar parser sürümü yükseldiğinde yeniden denenir.
+
 ## Sınırlar
 
 - Nitelikli yatırımcıya özel fonlar ve TEFAS'ta işlem görmeyen serbest fonlar portföy dağılım

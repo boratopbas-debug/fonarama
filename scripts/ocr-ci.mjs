@@ -4,7 +4,7 @@
 // Yerelde: node scripts/ocr-ci.mjs   (tesseract-ocr, tesseract-ocr-tur, poppler-utils gerekir)
 import fs from "fs"; import zlib from "zlib";
 import { ocrParse } from "../lib/ocr.mjs";
-import { quality } from "../lib/parse.mjs";
+import { quality, PARSER_VERSION } from "../lib/parse.mjs";
 import { ocrHedef } from "../lib/store.mjs";
 
 const SITE = process.env.SITE_URL || "https://fonara.netlify.app";
@@ -28,7 +28,9 @@ try { ov = { fonlar: {}, denenen: {}, ...JSON.parse(zlib.gunzipSync(fs.readFileS
 const hedef = [];
 for (const [fon, f] of Object.entries(db.fonlar)) {
   const idx = ocrHedef(f.rapor); if (!idx) continue;
-  if (ov.fonlar[fon]?.idx === idx || (ov.denenen[idx]?.n || 0) >= 2) continue;
+  // iki kez okunamayan rapor, parser sürümü değişene kadar tekrar denenmez
+  const dn = ov.denenen[idx];
+  if (ov.fonlar[fon]?.idx === idx || ((dn?.n || 0) >= 2 && (dn.pv || 0) >= PARSER_VERSION)) continue;
   const rp = f.rapor, st = rp.sonTaranmis || rp;
   hedef.push({ fon, idx, yayin: st.yayin, donem: st.donem });
 }
@@ -46,7 +48,7 @@ for (const h of hedef) {
       const r = ocrParse(buf);
       if (r && (!best || Math.abs(100 - r.toplamOran) < Math.abs(100 - best.r.toplamOran))) best = { r, a };
     }
-    if (!best) { ov.denenen[h.idx] = { n: (ov.denenen[h.idx]?.n || 0) + 1, tarih: new Date().toISOString().slice(0, 10) }; console.log(`${h.fon}: okunamadı`); continue; }
+    if (!best) { { const o = ov.denenen[h.idx], ayni = (o?.pv || 0) >= PARSER_VERSION; ov.denenen[h.idx] = { n: (ayni ? o.n : 0) + 1, pv: PARSER_VERSION, tarih: new Date().toISOString().slice(0, 10) }; } console.log(`${h.fon}: okunamadı`); continue; }
     const q = quality(best.r.holdings);
     ov.fonlar[h.fon] = { idx: h.idx, yayin: h.yayin, donem: h.donem, dosya: best.a.fileName, objId: best.a.objId, kalite: q.kalite, toplamOran: q.toplamOran,
       rows: best.r.holdings.map(x => [x.isin, x.kod, x.ad, x.tur, Math.round(x.oran * 1e4) / 1e4, x.deger == null ? null : Math.round(x.deger * 100) / 100]) };

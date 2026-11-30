@@ -20,7 +20,7 @@
   "ÜNLÜ PORTFÖY": { "grup": "Ünlü & Co", "kod": ["UNLU"], "ad": ["UNLU MENKUL", "UNLU & CO", "UNLU YATIRIM"] },
   "TACİRLER PORTFÖY": { "grup": "Tacirler", "kod": [], "ad": ["TACIRLER"] },
   "ATA PORTFÖY": { "grup": "Ata", "kod": [], "ad": ["ATA YATIRIM", "ATA HOLDING"] },
-  "OSMANLI PORTFÖY": { "grup": "Osmanlı", "kod": [], "ad": ["OSMANLI YATIRIM"] },
+  "OSMANLI PORTFÖY": { "grup": "Osmanlı", "kod": ["OSMEN"], "ad": ["OSMANLI YATIRIM", "OSMANLI MENKUL"] },
   "AHLATCI PORTFÖY": { "grup": "Ahlatcı", "kod": ["AHGAZ"], "ad": ["AHLATCI"] },
   "A1 CAPİTAL PORTFÖY": { "grup": "A1 Capital", "kod": ["A1CAP"], "ad": ["A1 CAPITAL"] }
 }

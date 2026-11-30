@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root{
   --bg:#F4F1EA; --surface:#FFFFFF; --surface2:#FAF8F3; --ink:#111C2B; --muted:#5E6875; --line:#E2DCCF; --line2:#EDE8DD;
@@ -196,7 +196,7 @@ const fmtTL = n => (n==null||isNaN(n)) ? '' : n.toLocaleString('tr-TR',{maximumF
 const fmtDT = s => { if(!s) return ''; const d=new Date(s); return isNaN(d)? s : d.toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kapLink = idx => `https://www.kap.org.tr/tr/Bildirim/${idx}`;
-const KAL = {iyi:'', kismi:'Kısmi okundu', fazla:'Toplam %100\'ü aşıyor', zayif:'Az okundu'};
+const KAL = {iyi:'', supheli:'Kontrol edilmeli', kismi:'Kısmi okundu', fazla:'Toplam %100\'ü aşıyor', zayif:'Az okundu'};
 
 let DB=null, rows=[], funds={}, secs=new Map(), fundList=[];
 let mode='asset', current=null, sortKey='oran', sortDir=-1;
@@ -315,10 +315,15 @@ function normRow(fon, [isin0,kod1,ad,tur,oran,deger]){
   const key = isin || (kod ? 'K:'+kod : 'A:'+TR(ad));
   const tk = (tur||'')+'\u0001'+isin+'\u0001'+kod+'\u0001'+(ad||'');
   let nt = turCache.get(tk); if(nt===undefined){ nt=normTur(tur, isin, kod, ad); turCache.set(tk,nt); }
-  return {fon, isin, kod, ad, tur: nt, turHam: tur||'', oran, deger, key};
+  // ISIN'i bilinen kalemde rapordaki ad yerine standart adı göster (rapordaki ad satır kaymasıyla bozulmuş olabilir)
+  const std = isin && nt!==KT.pd && DB.adlar?.[isin];
+  const adG = std ? (/^Tem\.?\s?Ver/i.test(ad||'') ? 'Tem.Ver. '+std : std) : ad;
+  return {fon, isin, kod, ad: adG, adHam: ad||'', tur: nt, turHam: tur||'', oran, deger, key};
 }
 function index(){
   funds = DB.fonlar||{}; const map = DB.eslesme||{};
+  // TEFAS'ta büyüklüğü görünmeyen fonlarda raporun yazdığı fon toplam değerini kullan
+  for(const f of Object.values(funds)) if(!f.buyukluk && f.rapor?.ftd){ f.buyukluk=f.rapor.ftd; f.buyuklukRapordan=true; }
   isinToKod = {}; for(const [k,i] of Object.entries(map)) isinToKod[i]=k;
   rows=[]; secs=new Map(); byFund=new Map(); statCache.clear();
   for(const [fon, list] of Object.entries(DB.satirlar||{})){
@@ -335,7 +340,7 @@ function index(){
       s.rows.push(r);
     }
   }
-  for(const s of secs.values()){ const n=Object.entries(s.names).sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length)[0]; s.ad = n? n[0] : ''; s.nf = new Set(s.rows.map(r=>r.fon)).size; s.kodL=TR(s.kod); s.isinL=TR(s.isin); s.adL=TR(s.ad); }
+  for(const s of secs.values()){ const n=Object.entries(s.names).sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length)[0]; s.ad = (s.isin && DB.adlar?.[s.isin]) || (n? n[0] : ''); s.nf = new Set(s.rows.map(r=>r.fon)).size; s.kodL=TR(s.kod); s.isinL=TR(s.isin); s.adL=TR(s.ad); }
   fundList = Object.entries(funds).map(([k,f])=>({key:k, ad:f.ad, n:DB.satirlar?.[k]?.length||0, adL:TR(f.ad)}));
 }
 const DAG_AD = {hs:'Hisse senedi',yhs:'Yabancı hisse',dt:'Devlet tahvili',hb:'Hazine bonosu',fb:'Finansman bonosu',ost:'Özel sektör tahvili',bb:'Banka bonosu',eut:'Eurobond',kibd:'Kamu dış borçlanma',osdb:'Özel sektör dış borçlanma',kba:'Kamu iç borç. (döviz)',tpp:'Takasbank para piyasası',bpp:'Borsa para piyasası',r:'Repo',tr:'Ters repo',vm:'Vadeli mevduat',vmtl:'Mevduat (TL)',vmd:'Mevduat (döviz)',vmau:'Mevduat (altın)',kh:'Katılım hesabı',khtl:'Katılım hesabı (TL)',khd:'Katılım hesabı (döviz)',khau:'Katılım hesabı (altın)',kks:'Kamu kira sertifikası',kkstl:'Kamu kira sert. (TL)',kksd:'Kamu kira sert. (döviz)',kksyd:'Kamu yurt dışı kira sert.',osks:'Özel sektör kira sert.',oksyd:'Özel sektör yurt dışı kira sert.',km:'Kıymetli maden',kmbyf:'Kıymetli maden BYF',kmkba:'Kıymetli maden kamu borç.',kmkks:'Kıymetli maden kira sert.',ymk:'Yabancı menkul kıymet',yba:'Yabancı borçlanma aracı',ybkb:'Yabancı kamu borç.',ybosb:'Yabancı özel sektör borç.',ybyf:'Yabancı BYF',fkb:'Fon katılma belgesi',yyf:'Yatırım fonu',byf:'Borsa yatırım fonu',gykb:'Gayrimenkul yat. fonu',gyy:'Gayrimenkul yatırımı',gsykb:'Girişim sermayesi fonu',gsyy:'Girişim sermayesi yatırımı',t:'Türev araçlar',vint:'Vadeli işlem nakit teminatı',gas:'Gayrimenkul sertifikası',vdm:'Varlığa dayalı menkul kıymet',dot:'Döviz ödemeli bono',db:'Döviz ödemeli tahvil',btaa:'Borsa taahhütlü alım',btas:'Borsa taahhütlü satım',d:'Diğer'};
@@ -360,9 +365,12 @@ function neden(k){
   if(r.grupDuzeyi) return 'Fon raporunda kalem detayı yok, sadece varlık grubu toplamları yayımlanmış (grup ağırlıkları gösteriliyor)';
   if(r.kalite==='iyi') return (r.ocr?'Taranmış rapor, OCR ile okundu':'Tam okundu')+' (toplam %'+fmtPct(r.toplamOran)+')'+(r.portfoyDisi?'; nakit, alacak ve borçlar raporun fon toplam değeri tablosundan eklendi':'');
   if(r.ocr) return 'Taranmış rapor, OCR ile kısmen okundu (toplam %'+fmtPct(r.toplamOran)+'); bazı satırlar eksik olabilir';
+  if(r.kalite==='supheli') return 'Okundu ama kontrol edilmeli: '+(r.uyari||('toplam %'+fmtPct(r.toplamOran)))+'. Ağırlıklar hatalı olabilir, raporu KAP\'ta kontrol et';
   if(r.kalite==='fazla') return 'Okunan ağırlıklar toplamı %'+fmtPct(r.toplamOran)+', bazı satırlar iki kez sayılmış olabilir';
   return 'Kısmi okundu (toplam %'+fmtPct(r.toplamOran)+'), bazı satırlar kaçmış olabilir';
 }
+// gösterilen verinin geldiği raporun kaç gün önce yayımlandığı
+function raporYasi(rp){ const y=rp?.eskiVeri?.yayin||rp?.yayin; return y? Math.round((Date.now()-new Date(y))/864e5) : 0; }
 let ONLY_GOOD=false, polling=null;
 function okFund(fon){ if(!ONLY_GOOD) return true; return funds[fon]?.rapor?.kalite==='iyi'; }
 let baseStatus='';
@@ -484,7 +492,9 @@ function render(){
     if(k==='deger') return fmtTL(r.deger);
     if(k==='fon'){ const q=funds[r.fon]?.rapor?.kalite; return `<a data-fund="${esc(r.fon)}" tabindex="0">${esc(r.fon)}</a>${q&&q!=='iyi'?` <span class="flag" title="${KAL[q]}">!</span>`:''}`; }
     if(k==='kod') return r.kod? `<a data-sec="${esc(r.key)}" tabindex="0">${esc(r.kod)}</a>` : `<a data-sec="${esc(r.key)}" tabindex="0" class="dim">—</a>`;
-    if(k==='donem'){ const i=funds[r.fon]?.rapor?.idx; return i? `<a href="${kapLink(i)}" target="_blank" rel="noopener" class="dim">${esc(r.donem)}</a>` : esc(r.donem); }
+    if(k==='donem'){ const rp=funds[r.fon]?.rapor, i=rp?.idx, g=raporYasi(rp);
+      const eski = g>50 ? ` <span class="flag" title="Rapor ${g} gün önce yayımlanmış; fonun içeriği o tarihten beri değişmiş olabilir">${g} gün</span>` : '';
+      return (i? `<a href="${kapLink(i)}" target="_blank" rel="noopener" class="dim">${esc(r.donem)}</a>` : esc(r.donem)) + eski; }
     if(k==='tur') return esc(r.tur);
     if(k==='turHam') return r.turHam ? `<span class="dim">${esc(r.turHam)}</span>` : '<span class="dim">—</span>';
     if(k==='ad'||k==='fonAdi') return `<span class="name">${esc(r[k])}</span>`;
